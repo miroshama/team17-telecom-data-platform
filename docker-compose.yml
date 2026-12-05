@@ -1,0 +1,42 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: telecom_postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-telecom}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-telecom_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-telecom_db}
+    ports:
+      - "${DB_EXTERNAL_PORT:-5439}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/init.sql:/docker-entrypoint-initdb.d/01_init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-telecom} -d ${POSTGRES_DB:-telecom_db}"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: telecom_etl
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      POSTGRES_USER: ${POSTGRES_USER:-telecom}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-telecom_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-telecom_db}
+      RANDOM_SEED: ${RANDOM_SEED:-42}
+      DATA_DIR: /app/data/raw
+    volumes:
+      - ./data:/app/data
+      - ./sql:/app/sql:ro
+    command: ["python", "-m", "src.main", "--mode", "full"]
+
+volumes:
+  pgdata:

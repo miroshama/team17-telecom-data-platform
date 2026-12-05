@@ -1,0 +1,7 @@
+pandas==2.2.2
+numpy==1.26.4
+psycopg2-binary==2.9.9
+SQLAlchemy==2.0.31
+pydantic==2.8.2
+pytest==8.3.2
+ruff==0.5.5
