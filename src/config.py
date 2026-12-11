@@ -1,5 +1,15 @@
 import os
 from dataclasses import dataclass
+from pathlib import Path
+
+
+WEATHER_FILE = "weather_hourly.csv"
+WEATHER_SAMPLE_FILE = Path("data") / "sample" / WEATHER_FILE
+SESSIONS_FILE = "subscriber_sessions.json"
+BILLING_FILE = "billing.csv"
+MOSCOW_TIMEZONE = "Europe/Moscow"
+METEOSTAT_HOURLY_URL = "https://data.meteostat.net/hourly/{year}/{station}.csv.gz"
+METEOSTAT_MOSCOW_STATION = "27612"
 
 
 @dataclass(frozen=True)
