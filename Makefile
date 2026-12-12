@@ -1,19 +1,23 @@
-.PHONY: up down run-full run-inc test lint psql clean
+.PHONY: up build down run-full run-inc test lint psql clean
 
 up:
 	[ -f .env ] || cp .env.example .env
 	docker compose up -d --build db
+	docker compose build app
 
-run-full:
+build:
+	docker compose build app
+
+run-full: build
 	docker compose run --rm app python -m src.main --mode full
 
-run-inc:
+run-inc: build
 	docker compose run --rm app python -m src.main --mode incremental
 
-test:
+test: build
 	docker compose run --rm app pytest -v
 
-lint:
+lint: build
 	docker compose run --rm app ruff check src tests
 
 psql:
