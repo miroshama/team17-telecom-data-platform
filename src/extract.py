@@ -1,13 +1,10 @@
-import logging
-
 from sqlalchemy import Column, DateTime, Float, Integer, MetaData, Table, Text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.engine import Engine
 from sqlalchemy.schema import CreateTable
 
+from src.db import log_data_action
 from src.weather import read_weather
-
-logger = logging.getLogger("telecom_etl.extract")
 
 WEATHER = Table(
     "weather_hourly",
@@ -26,6 +23,15 @@ WEATHER = Table(
 
 def run(engine: Engine, run_id: int, mode: str, data_dir: str, seed: int) -> int:
     path, rows = read_weather(data_dir)
+    log_data_action(
+        engine=engine,
+        run_id=run_id,
+        stage="extract",
+        action="read_source",
+        rows_affected=len(rows),
+        details={"source": "weather_hourly", "path": str(path), "mode": mode},
+    )
+
     statement = insert(WEATHER)
     statement = statement.on_conflict_do_update(
         index_elements=list(WEATHER.primary_key.columns),
@@ -39,10 +45,13 @@ def run(engine: Engine, run_id: int, mode: str, data_dir: str, seed: int) -> int
         connection.execute(CreateTable(WEATHER, if_not_exists=True))
         connection.execute(statement, rows)
 
-    logger.info(
-        "Loaded %s weather hours from %s into bronze.weather_hourly (run_id=%s)",
-        len(rows),
-        path,
-        run_id,
+    log_data_action(
+        engine=engine,
+        run_id=run_id,
+        stage="extract",
+        action="upsert_bronze",
+        target_table="bronze.weather_hourly",
+        rows_affected=len(rows),
+        details={"mode": mode, "seed": seed},
     )
     return len(rows)
