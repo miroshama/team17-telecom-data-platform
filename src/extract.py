@@ -5,7 +5,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import Column, DateTime, Float, Integer, MetaData, Table, Text, BigInteger, Date, Numeric
+from sqlalchemy import Column, DateTime, Float, Integer, MetaData, Table, Text, BigInteger, Date, Numeric, Identity
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.engine import Engine
 from decimal import Decimal, InvalidOperation
@@ -23,6 +23,8 @@ BRONZE_META = MetaData(schema="bronze")
 S1_NETWORK = Table(
     "s1_network_monitoring",
     BRONZE_META,
+    Column("bronze_id", BigInteger, Identity(always=True), unique=True, nullable=False),
+    Column("run_id", Integer, nullable=False),
     Column("timestamp", DateTime, primary_key=True, nullable=False),
     Column("tower_id", Integer, primary_key=True, nullable=False),
     Column("users_connected", Integer),
@@ -43,6 +45,8 @@ S1_COLUMNS = (
 S2_WEATHER = Table(
     "s2_weather_data",
     BRONZE_META,
+    Column("bronze_id", BigInteger, Identity(always=True), unique=True, nullable=False),
+    Column("run_id", Integer, nullable=False),
     Column("timestamp", DateTime, primary_key=True, nullable=False),
     Column("temperature", Float),
     Column("precipitation", Float),
@@ -56,7 +60,8 @@ S2_WEATHER = Table(
 
 S3_SESSIONS = Table(
     "s3_subscriber_sessions", BRONZE_META,
-    Column("_bronze_id", BigInteger, primary_key=True, autoincrement=True),
+    Column("bronze_id", BigInteger, Identity(always=True), primary_key=True),
+    Column("run_id", Integer, nullable=False),
     Column("session_id", BigInteger),
     Column("subscriber_id", BigInteger),
     Column("session_start", DateTime),
@@ -71,7 +76,8 @@ S3_SESSIONS = Table(
 
 S4_BILLING = Table(
     "s4_billing", BRONZE_META,
-    Column("_bronze_id", BigInteger, primary_key=True, autoincrement=True),
+    Column("bronze_id", BigInteger, Identity(always=True), primary_key=True),
+    Column("run_id", Integer, nullable=False),
     Column("invoice_id", BigInteger),
     Column("subscriber_id", BigInteger),
     Column("billing_period", Date),
@@ -136,11 +142,12 @@ def _upsert_s1(
     rows: list[dict[str, Any]],
     load_dt: datetime,
     source_file: str,
+    run_id: int,
 ) -> int:
     if not rows:
         return 0
     prepared = [
-        {**row, "_load_dt": load_dt, "_source_file": source_file}
+        {**row, "_load_dt": load_dt, "_source_file": source_file, "run_id": run_id}
         for row in rows
     ]
     statement = insert(S1_NETWORK)
@@ -149,7 +156,7 @@ def _upsert_s1(
         set_={
             column.name: statement.excluded[column.name]
             for column in S1_NETWORK.columns
-            if column.name not in ("tower_id", "timestamp", "_load_dt", "_source_file")
+            if column.name not in ("tower_id", "timestamp", "bronze_id")
         },
     )
     with engine.begin() as connection:
@@ -157,7 +164,7 @@ def _upsert_s1(
     return len(prepared)
 
 # S2 чтение/загрузка
-def _upsert_s2(engine: Engine, rows, load_dt, source_file) -> int:
+def _upsert_s2(engine: Engine, rows, load_dt, source_file, run_id: int) -> int:
     if not rows:
         return 0
     prepared = [
@@ -171,6 +178,7 @@ def _upsert_s2(engine: Engine, rows, load_dt, source_file) -> int:
             "weather_code": row["weather_code"],
             "_load_dt": load_dt,
             "_source_file": source_file,
+            "run_id": run_id,
         }
         for row in rows
     ]
@@ -180,7 +188,7 @@ def _upsert_s2(engine: Engine, rows, load_dt, source_file) -> int:
         set_={
             column.name: statement.excluded[column.name]
             for column in S2_WEATHER.columns
-            if column.name not in ("timestamp", "_load_dt", "_source_file")
+            if column.name not in ("timestamp", "bronze_id")
         },
     )
     with engine.begin() as connection:
@@ -222,10 +230,10 @@ def read_sessions(data_dir: str) -> tuple[Path, list[dict[str, Any]]]:
     return path, rows
 
 
-def _insert_raw(engine: Engine, table: Table, rows, load_dt, source_file) -> int:
+def _insert_raw(engine: Engine, table: Table, rows, load_dt, source_file, run_id: int) -> int:
     if not rows:
         return 0
-    prepared = [{**r, "_load_dt": load_dt, "_source_file": source_file} for r in rows]
+    prepared = [{**r, "_load_dt": load_dt, "_source_file": source_file, "run_id": run_id} for r in rows]
     with engine.begin() as conn:
         conn.execute(insert(table), prepared)
     return len(prepared)
@@ -288,7 +296,7 @@ def run(engine: Engine, run_id: int, mode: str, data_dir: str, seed: int) -> int
                     target_table="bronze.s1_network_monitoring",
                     rows_affected=len(s1_rows),
                     details={"source": "s1_network_monitoring", "path": str(s1_path), "mode": mode})
-    total += _upsert_s1(engine, s1_rows, datetime.utcnow(), s1_path.name)
+    total += _upsert_s1(engine, s1_rows, datetime.utcnow(), s1_path.name, run_id)
     log_data_action(engine, run_id, "extract", "upsert_bronze",
                     target_table="bronze.s1_network_monitoring",
                     rows_affected=len(s1_rows),
@@ -300,7 +308,7 @@ def run(engine: Engine, run_id: int, mode: str, data_dir: str, seed: int) -> int
                     target_table="bronze.s2_weather_data",
                     rows_affected=len(s2_rows),
                     details={"source": "s2_weather_data", "path": str(s2_path), "mode": mode})
-    total += _upsert_s2(engine, s2_rows, datetime.utcnow(), s2_path.name)
+    total += _upsert_s2(engine, s2_rows, datetime.utcnow(), s2_path.name, run_id)
     log_data_action(engine, run_id, "extract", "upsert_bronze",
                     target_table="bronze.s2_weather_data",
                     rows_affected=len(s2_rows),
@@ -312,7 +320,7 @@ def run(engine: Engine, run_id: int, mode: str, data_dir: str, seed: int) -> int
                     target_table="bronze.s3_subscriber_sessions",
                     rows_affected=len(s3_rows),
                     details={"source": "s3_subscriber_sessions", "path": str(s3_path), "mode": mode})
-    total += _insert_raw(engine, S3_SESSIONS, s3_rows, datetime.utcnow(), s3_path.name)
+    total += _insert_raw(engine, S3_SESSIONS, s3_rows, datetime.utcnow(), s3_path.name, run_id)
     log_data_action(engine, run_id, "extract", "insert_bronze",
                     target_table="bronze.s3_subscriber_sessions",
                     rows_affected=len(s3_rows),
@@ -324,7 +332,7 @@ def run(engine: Engine, run_id: int, mode: str, data_dir: str, seed: int) -> int
                     target_table="bronze.s4_billing",
                     rows_affected=len(s4_rows),
                     details={"source": "s4_billing", "path": str(s4_path), "mode": mode})
-    total += _insert_raw(engine, S4_BILLING, s4_rows, datetime.utcnow(), s4_path.name)
+    total += _insert_raw(engine, S4_BILLING, s4_rows, datetime.utcnow(), s4_path.name, run_id)
     log_data_action(engine, run_id, "extract", "insert_bronze",
                     target_table="bronze.s4_billing",
                     rows_affected=len(s4_rows),

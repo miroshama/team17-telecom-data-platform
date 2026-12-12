@@ -20,12 +20,15 @@ CREATE TABLE IF NOT EXISTS quarantine.rejected_records (
     id           SERIAL PRIMARY KEY,
     run_id       INTEGER NOT NULL REFERENCES meta.pipeline_runs(run_id),
     source_name  VARCHAR(64) NOT NULL,
+    bronze_id    BIGINT,
     raw_payload  JSONB NOT NULL,
     failed_rule  VARCHAR(128) NOT NULL,
     rejected_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 CREATE TABLE IF NOT EXISTS bronze.s1_network_monitoring (
+    bronze_id BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE,
+    run_id INTEGER NOT NULL REFERENCES meta.pipeline_runs(run_id),
 	"timestamp" timestamp NOT NULL,
 	tower_id int4 NOT NULL,
 	users_connected int4 NULL,
@@ -41,6 +44,8 @@ CREATE TABLE IF NOT EXISTS bronze.s1_network_monitoring (
 CREATE INDEX idx_b1_tower_ts ON bronze.s1_network_monitoring USING btree (tower_id, "timestamp");
 
 CREATE TABLE IF NOT EXISTS bronze.s2_weather_data (
+    bronze_id BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE,
+    run_id INTEGER NOT NULL REFERENCES meta.pipeline_runs(run_id),
     timestamp     TIMESTAMP       NOT NULL,
     temperature   DOUBLE PRECISION,
     precipitation DOUBLE PRECISION,
@@ -57,6 +62,8 @@ CREATE TABLE IF NOT EXISTS bronze.s2_weather_data (
 CREATE INDEX idx_b2_ts ON bronze.s2_weather_data (timestamp);
 
 CREATE TABLE IF NOT EXISTS bronze.s3_subscriber_sessions (
+    bronze_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    run_id INTEGER NOT NULL REFERENCES meta.pipeline_runs(run_id),
 	session_id int8 NULL,
 	subscriber_id int8 NULL,
 	session_start timestamp NULL,
@@ -72,6 +79,8 @@ CREATE INDEX idx_b3_session ON bronze.s3_subscriber_sessions USING btree (sessio
 CREATE INDEX idx_b3_subscriber ON bronze.s3_subscriber_sessions USING btree (subscriber_id);
 
 CREATE TABLE IF NOT EXISTS bronze.s4_billing (
+    bronze_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    run_id INTEGER NOT NULL REFERENCES meta.pipeline_runs(run_id),
 	invoice_id int8 NULL,
 	subscriber_id int8 NULL,
 	billing_period date NULL,
