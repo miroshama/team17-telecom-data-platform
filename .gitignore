@@ -8,4 +8,5 @@ venv/
 .ruff_cache/
 data/raw/*
 !data/raw/.gitkeep
+!data/raw/Telecom_Network_Data_Data_Engineer.csv
 *.log
