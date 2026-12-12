@@ -24,3 +24,15 @@ CREATE TABLE IF NOT EXISTS quarantine.rejected_records (
     failed_rule  VARCHAR(128) NOT NULL,
     rejected_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+CREATE TABLE IF NOT EXISTS meta.pipeline_step_logs (
+    step_id       SERIAL PRIMARY KEY,
+    run_id        INTEGER NOT NULL REFERENCES meta.pipeline_runs(run_id),
+    logged_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    stage         VARCHAR(32) NOT NULL,   -- 'extract', 'quality', 'transform', 'marts'
+    action        VARCHAR(64) NOT NULL,   -- 'read_file', 'upsert_bronze', 'reject_rows', 'merge_silver', 'refresh_mart'
+    target_table  VARCHAR(128),           -- например 'bronze.weather_hourly'
+    rows_affected INTEGER NOT NULL DEFAULT 0,
+    status        VARCHAR(32) NOT NULL DEFAULT 'success',
+    details       JSONB                   -- любые доп. детали: путь к файлу, правило DQ и т.д.
+);
