@@ -8,7 +8,6 @@ from typing import Any
 from sqlalchemy import Column, DateTime, Float, Integer, MetaData, Table, Text, BigInteger, Date, Numeric
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.engine import Engine
-from sqlalchemy.schema import CreateTable
 from decimal import Decimal, InvalidOperation
 
 from src.db import log_data_action

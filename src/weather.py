@@ -13,7 +13,6 @@ from src.config import (
     MOSCOW_TIMEZONE,
     WEATHER_FILE,
     WEATHER_SAMPLE_FILE,
-    get_settings,
 )
 
 LOCATION = "Moscow"
