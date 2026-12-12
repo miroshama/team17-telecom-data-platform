@@ -86,7 +86,7 @@ CREATE TABLE IF NOT EXISTS bronze.s4_billing (
 CREATE INDEX idx_b4_invoice ON bronze.s4_billing USING btree (invoice_id);
 CREATE INDEX idx_b4_subscriber ON bronze.s4_billing USING btree (subscriber_id);
 
-CREATE TABLE gold.d1_network_quality_weather (
+CREATE TABLE IF NOT EXISTS gold.d1_network_quality_weather (
 	"timestamp" timestamp NOT NULL,
 	tower_id int4 NOT NULL,
 	users_connected int4 NOT NULL,
@@ -105,7 +105,7 @@ CREATE TABLE gold.d1_network_quality_weather (
 );
 CREATE INDEX idx_d1_ts ON gold.d1_network_quality_weather USING btree ("timestamp");
 
-CREATE TABLE gold.d2_subscriber_activity_billing (
+CREATE TABLE IF NOT EXISTS gold.d2_subscriber_activity_billing (
 	subscriber_id int8 NOT NULL,
 	billing_period date NOT NULL,
 	active_days int4 DEFAULT 0 NOT NULL,
@@ -123,7 +123,7 @@ CREATE TABLE gold.d2_subscriber_activity_billing (
 	CONSTRAINT pk_d2 PRIMARY KEY (subscriber_id, billing_period)
 );
 
-CREATE TABLE gold.d3_network_traffic_distribution (
+CREATE TABLE IF NOT EXISTS gold.d3_network_traffic_distribution (
 	activity_date date NOT NULL,
 	tower_id int4 NOT NULL,
 	apn varchar(128) NOT NULL,
@@ -139,7 +139,7 @@ CREATE TABLE gold.d3_network_traffic_distribution (
 CREATE INDEX idx_d3_apn ON gold.d3_network_traffic_distribution USING btree (apn);
 CREATE INDEX idx_d3_tower ON gold.d3_network_traffic_distribution USING btree (tower_id);
 
-CREATE TABLE silver.s1_network_monitoring (
+CREATE TABLE IF NOT EXISTS silver.s1_network_monitoring (
 	"timestamp" timestamp NOT NULL,
 	tower_id int4 NOT NULL,
 	users_connected int4 NOT NULL,
@@ -154,7 +154,20 @@ CREATE TABLE silver.s1_network_monitoring (
 	CONSTRAINT pk_s1_silver PRIMARY KEY (tower_id, "timestamp")
 );
 
-CREATE TABLE silver.s3_subscriber_sessions (
+CREATE TABLE IF NOT EXISTS silver.s2_weather_data (
+    timestamp     TIMESTAMP       NOT NULL,   -- MSK, один час
+    temperature   DOUBLE PRECISION,
+    precipitation DOUBLE PRECISION NOT NULL DEFAULT 0,   -- нет осадков = 0
+    pressure      DOUBLE PRECISION,                       -- hPa, заведомо корректное
+    humidity      DOUBLE PRECISION,
+    wind_speed    DOUBLE PRECISION,
+    _load_dt      TIMESTAMP       NOT NULL DEFAULT now(),
+    CONSTRAINT pk_s2_silver PRIMARY KEY (timestamp),
+    CONSTRAINT chk_s2_hum    CHECK (humidity IS NULL OR (humidity BETWEEN 0 AND 100)),
+    CONSTRAINT chk_s2_precip CHECK (precipitation >= 0)
+);
+
+CREATE TABLE IF NOT EXISTS silver.s3_subscriber_sessions (
 	session_id int8 NOT NULL,
 	subscriber_id int8 NOT NULL,
 	session_start timestamp NOT NULL,
@@ -169,7 +182,7 @@ CREATE TABLE silver.s3_subscriber_sessions (
 	CONSTRAINT pk_s3_silver PRIMARY KEY (session_id)
 );
 
-CREATE TABLE silver.s4_billing (
+CREATE TABLE IF NOT EXISTS silver.s4_billing (
 	invoice_id int8 NOT NULL,
 	subscriber_id int8 NOT NULL,
 	billing_period date NOT NULL,
@@ -188,7 +201,7 @@ CREATE TABLE silver.s4_billing (
 	CONSTRAINT pk_s4_silver PRIMARY KEY (invoice_id)
 );
 
-CREATE TABLE silver.s3_subscriber_monthly (
+CREATE TABLE IF NOT EXISTS silver.s3_subscriber_monthly (
 	subscriber_id int8 NOT NULL,
 	billing_period date NOT NULL,
 	active_days int4 NOT NULL,
@@ -203,7 +216,7 @@ CREATE TABLE silver.s3_subscriber_monthly (
 	CONSTRAINT pk_s3_monthly PRIMARY KEY (subscriber_id, billing_period)
 );
 
-CREATE TABLE silver.s4_billing_monthly (
+CREATE TABLE IF NOT EXISTS silver.s4_billing_monthly (
 	subscriber_id int8 NOT NULL,
 	billing_period date NOT NULL,
 	invoice_count int4 NOT NULL,
