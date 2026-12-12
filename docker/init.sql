@@ -104,8 +104,6 @@ CREATE TABLE gold.d1_network_quality_weather (
 	CONSTRAINT pk_d1 PRIMARY KEY (tower_id, "timestamp")
 );
 CREATE INDEX idx_d1_ts ON gold.d1_network_quality_weather USING btree ("timestamp");
-);
-
 
 CREATE TABLE gold.d2_subscriber_activity_billing (
 	subscriber_id int8 NOT NULL,
@@ -221,3 +219,14 @@ CREATE TABLE silver.s4_billing_monthly (
 );
 
 
+CREATE TABLE IF NOT EXISTS meta.pipeline_step_logs (
+    step_id       SERIAL PRIMARY KEY,
+    run_id        INTEGER NOT NULL REFERENCES meta.pipeline_runs(run_id),
+    logged_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    stage         VARCHAR(32) NOT NULL,   -- 'extract', 'quality', 'transform', 'marts'
+    action        VARCHAR(64) NOT NULL,   -- 'read_file', 'upsert_bronze', 'reject_rows', 'merge_silver', 'refresh_mart'
+    target_table  VARCHAR(128),           -- например 'bronze.weather_hourly'
+    rows_affected INTEGER NOT NULL DEFAULT 0,
+    status        VARCHAR(32) NOT NULL DEFAULT 'success',
+    details       JSONB                   -- любые доп. детали: путь к файлу, правило DQ и т.д.
+);
