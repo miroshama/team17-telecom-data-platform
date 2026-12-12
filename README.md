@@ -46,6 +46,20 @@ docker compose run --rm app pytest -v
 
 Подключение к PostgreSQL с хоста (например, через DBeaver): `localhost:5439`, БД `telecom_db`, логин/пароль из `.env`.
 
+## Подготовка источников S2–S4
+
+- **S2, погода.** Пайплайн читает `weather_hourly.csv` из `DATA_DIR` или использует выгрузку из `data/sample`. При первом прогоне создаётся `bronze.weather_hourly`. Повторный запуск обновляет строки по ключу `(location, timestamp)`. В файле 744 часа января 2025 года по Москве. Время хранится в MSK, давление приведено к уровню моря (hPa), `weather_code` содержит числовой код Meteostat.
+- **S3, сессии, и S4, биллинг.** Генератор записывает `subscriber_sessions.json` (4 000 записей) и `billing.csv` (3 000 записей) в `DATA_DIR`. Оба источника используют общий набор абонентов за январь–март 2025 года. В сессиях предусмотрены 8 повторов, в счетах 6, и в каждом файле по 5 записей на каждый сценарий ошибки из `src/generate_sources.py`. Файлы в `data/raw` создаются локально.
+
+```bash
+docker compose run --rm --no-deps app python -m src.generate_sources --seed 42
+docker compose run --rm --no-deps app python -m src.weather
+```
+
+Вторая команда обновляет локальную копию погоды через архивную выгрузку. Обычный прогон использует сохранённый CSV.
+
+Источник погоды — [Meteostat, станция Москва-ВДНХ № 27612](https://meteostat.net/en/station/27612) и [Deutscher Wetterdienst](https://www.dwd.de/) (POI, MOSMIX), лицензия [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Из архива выбран январь, время переведено из UTC в MSK, поля переименованы по ТЗ. [Описание кодов погоды Meteostat](https://meteostat.net/docs/formats).
+
 ## Используемые технологии и лицензии
 
 | Инструмент | Назначение | Лицензия |
