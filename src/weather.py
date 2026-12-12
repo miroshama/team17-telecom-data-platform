@@ -13,7 +13,6 @@ from src.config import (
     MOSCOW_TIMEZONE,
     WEATHER_FILE,
     WEATHER_SAMPLE_FILE,
-    get_settings,
 )
 
 LOCATION = "Moscow"
@@ -95,7 +94,7 @@ def read_weather(data_dir):
 
 def main():
     rows = fetch_weather()
-    path = Path(get_settings().data_dir) / WEATHER_FILE
+    path = Path("/data/raw") / WEATHER_FILE
     path.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=path.parent) as temp_dir:
         staged = Path(temp_dir) / path.name

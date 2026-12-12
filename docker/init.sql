@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS quarantine.rejected_records (
 
 CREATE TABLE IF NOT EXISTS bronze.s1_network_monitoring (
 	"timestamp" timestamp NOT NULL,
-	tower_id int4 NULL,
+	tower_id int4 NOT NULL,
 	users_connected int4 NULL,
 	download_speed float8 NULL,
 	upload_speed float8 NULL,
@@ -35,7 +35,8 @@ CREATE TABLE IF NOT EXISTS bronze.s1_network_monitoring (
 	weather varchar(255) NULL,
 	congestion int4 NULL,
 	_load_dt timestamp DEFAULT now() NOT NULL,
-	_source_file varchar(512) NULL
+	_source_file varchar(512) NULL,
+    CONSTRAINT pk_b1_network PRIMARY KEY (tower_id,"timestamp")
 );
 CREATE INDEX idx_b1_tower_ts ON bronze.s1_network_monitoring USING btree (tower_id, "timestamp");
 
@@ -46,11 +47,11 @@ CREATE TABLE IF NOT EXISTS bronze.s2_weather_data (
     pressure      DOUBLE PRECISION,
     humidity      DOUBLE PRECISION,
     wind_speed    DOUBLE PRECISION,
-    -- предлагаю не использовать weather_code и location, т.к. по условиям мы в Москве, а код погоды нигде ни используется
-    -- weather_code  INTEGER,
+    weather_code  INTEGER,
     -- location      VARCHAR(128),
     _load_dt      TIMESTAMP       NOT NULL DEFAULT now(),
-    _source_file  VARCHAR(512)
+    _source_file  VARCHAR(512),
+    CONSTRAINT pk_b2_weather PRIMARY KEY ("timestamp")
 );
 
 CREATE INDEX idx_b2_ts ON bronze.s2_weather_data (timestamp);
