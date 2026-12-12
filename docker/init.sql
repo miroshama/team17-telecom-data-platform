@@ -85,3 +85,139 @@ CREATE TABLE IF NOT EXISTS bronze.s4_billing (
 );
 CREATE INDEX idx_b4_invoice ON bronze.s4_billing USING btree (invoice_id);
 CREATE INDEX idx_b4_subscriber ON bronze.s4_billing USING btree (subscriber_id);
+
+CREATE TABLE gold.d1_network_quality_weather (
+	"timestamp" timestamp NOT NULL,
+	tower_id int4 NOT NULL,
+	users_connected int4 NOT NULL,
+	download_speed float8 NULL,
+	upload_speed float8 NULL,
+	latency float8 NULL,
+	congestion int4 NOT NULL,
+	temperature float8 NULL,
+	precipitation float8 NULL,
+	pressure float8 NULL,
+	humidity float8 NULL,
+	_load_dt timestamp DEFAULT now() NOT NULL,
+	CONSTRAINT chk_d1_cong CHECK ((congestion = ANY (ARRAY[0, 1]))),
+	CONSTRAINT chk_d1_hum CHECK (((humidity IS NULL) OR ((humidity >= (0)::double precision) AND (humidity <= (100)::double precision)))),
+	CONSTRAINT pk_d1 PRIMARY KEY (tower_id, "timestamp")
+);
+CREATE INDEX idx_d1_ts ON gold.d1_network_quality_weather USING btree ("timestamp");
+);
+
+
+CREATE TABLE gold.d2_subscriber_activity_billing (
+	subscriber_id int8 NOT NULL,
+	billing_period date NOT NULL,
+	active_days int4 DEFAULT 0 NOT NULL,
+	session_count int4 DEFAULT 0 NOT NULL,
+	total_traffic_mb numeric(14, 2) DEFAULT 0 NOT NULL,
+	avg_daily_traffic_mb numeric(14, 2) DEFAULT 0 NOT NULL,
+	invoice_count int4 DEFAULT 0 NOT NULL,
+	invoice_amount numeric(12, 2) DEFAULT 0 NOT NULL,
+	paid_amount numeric(12, 2) DEFAULT 0 NOT NULL,
+	outstanding_amount numeric(12, 2) DEFAULT 0 NOT NULL,
+	payment_status varchar(32) NULL,
+	_load_dt timestamp DEFAULT now() NOT NULL,
+	CONSTRAINT chk_d2_amounts CHECK (((invoice_amount >= (0)::numeric) AND (paid_amount >= (0)::numeric) AND (paid_amount <= invoice_amount))),
+	CONSTRAINT chk_d2_status CHECK (((payment_status IS NULL) OR ((payment_status)::text = ANY ((ARRAY['paid'::character varying, 'partially_paid'::character varying, 'unpaid'::character varying])::text[])))),
+	CONSTRAINT pk_d2 PRIMARY KEY (subscriber_id, billing_period)
+);
+
+CREATE TABLE gold.d3_network_traffic_distribution (
+	activity_date date NOT NULL,
+	tower_id int4 NOT NULL,
+	apn varchar(128) NOT NULL,
+	subscriber_count int4 NOT NULL,
+	session_count int4 NOT NULL,
+	total_uploaded_mb numeric(14, 2) NOT NULL,
+	total_downloaded_mb numeric(14, 2) NOT NULL,
+	total_traffic_mb numeric(14, 2) NOT NULL,
+	_load_dt timestamp DEFAULT now() NOT NULL,
+	CONSTRAINT chk_d3_counts CHECK (((subscriber_count >= 0) AND (session_count >= 0))),
+	CONSTRAINT pk_d3 PRIMARY KEY (activity_date, tower_id, apn)
+);
+CREATE INDEX idx_d3_apn ON gold.d3_network_traffic_distribution USING btree (apn);
+CREATE INDEX idx_d3_tower ON gold.d3_network_traffic_distribution USING btree (tower_id);
+
+CREATE TABLE silver.s1_network_monitoring (
+	"timestamp" timestamp NOT NULL,
+	tower_id int4 NOT NULL,
+	users_connected int4 NOT NULL,
+	download_speed float8 NULL,
+	upload_speed float8 NULL,
+	latency float8 NULL,
+	weather varchar(255) NULL,
+	congestion int4 NOT NULL,
+	_load_dt timestamp DEFAULT now() NOT NULL,
+	CONSTRAINT chk_s1_cong CHECK ((congestion = ANY (ARRAY[0, 1]))),
+	CONSTRAINT chk_s1_users CHECK ((users_connected >= 0)),
+	CONSTRAINT pk_s1_silver PRIMARY KEY (tower_id, "timestamp")
+);
+
+CREATE TABLE silver.s3_subscriber_sessions (
+	session_id int8 NOT NULL,
+	subscriber_id int8 NOT NULL,
+	session_start timestamp NOT NULL,
+	session_end timestamp NOT NULL,
+	bytes_uploaded int8 NOT NULL,
+	bytes_downloaded int8 NOT NULL,
+	apn varchar(128) NOT NULL,
+	tower_id int4 NOT NULL,
+	_load_dt timestamp DEFAULT now() NOT NULL,
+	CONSTRAINT chk_s3_bytes CHECK (((bytes_uploaded >= 0) AND (bytes_uploaded <= '1099511627776'::bigint) AND (bytes_downloaded >= 0) AND (bytes_downloaded <= '1099511627776'::bigint))),
+	CONSTRAINT chk_s3_time CHECK ((session_end >= session_start)),
+	CONSTRAINT pk_s3_silver PRIMARY KEY (session_id)
+);
+
+CREATE TABLE silver.s4_billing (
+	invoice_id int8 NOT NULL,
+	subscriber_id int8 NOT NULL,
+	billing_period date NOT NULL,
+	issue_date date NOT NULL,
+	due_date date NOT NULL,
+	invoice_amount numeric(12, 2) NOT NULL,
+	paid_amount numeric(12, 2) NOT NULL,
+	payment_status varchar(32) NOT NULL,
+	currency varchar(8) DEFAULT 'RUB'::character varying NOT NULL,
+	_load_dt timestamp DEFAULT now() NOT NULL,
+	CONSTRAINT chk_s4_amounts CHECK (((invoice_amount > (0)::numeric) AND (paid_amount >= (0)::numeric) AND (paid_amount <= invoice_amount))),
+	CONSTRAINT chk_s4_currency CHECK (((currency)::text = 'RUB'::text)),
+	CONSTRAINT chk_s4_dates CHECK ((due_date >= issue_date)),
+	CONSTRAINT chk_s4_period CHECK ((billing_period = (date_trunc('month'::text, (billing_period)::timestamp with time zone))::date)),
+	CONSTRAINT chk_s4_status CHECK (((payment_status)::text = ANY ((ARRAY['paid'::character varying, 'partially_paid'::character varying, 'unpaid'::character varying])::text[]))),
+	CONSTRAINT pk_s4_silver PRIMARY KEY (invoice_id)
+);
+
+CREATE TABLE silver.s3_subscriber_monthly (
+	subscriber_id int8 NOT NULL,
+	billing_period date NOT NULL,
+	active_days int4 NOT NULL,
+	session_count int4 NOT NULL,
+	total_traffic_mb numeric(14, 2) NOT NULL,
+	avg_daily_traffic_mb numeric(14, 2) NOT NULL,
+	_load_dt timestamp DEFAULT now() NOT NULL,
+	CONSTRAINT chk_s3m_avg CHECK ((avg_daily_traffic_mb >= (0)::numeric)),
+	CONSTRAINT chk_s3m_days CHECK ((active_days >= 0)),
+	CONSTRAINT chk_s3m_period CHECK ((billing_period = (date_trunc('month'::text, (billing_period)::timestamp with time zone))::date)),
+	CONSTRAINT chk_s3m_sess CHECK ((session_count >= 0)),
+	CONSTRAINT pk_s3_monthly PRIMARY KEY (subscriber_id, billing_period)
+);
+
+CREATE TABLE silver.s4_billing_monthly (
+	subscriber_id int8 NOT NULL,
+	billing_period date NOT NULL,
+	invoice_count int4 NOT NULL,
+	invoice_amount numeric(12, 2) NOT NULL,
+	paid_amount numeric(12, 2) NOT NULL,
+	outstanding_amount numeric(12, 2) NOT NULL,
+	payment_status varchar(32) NOT NULL,
+	_load_dt timestamp DEFAULT now() NOT NULL,
+	CONSTRAINT chk_s4m_amounts CHECK (((invoice_amount >= (0)::numeric) AND (paid_amount >= (0)::numeric) AND (paid_amount <= invoice_amount))),
+	CONSTRAINT chk_s4m_period CHECK ((billing_period = (date_trunc('month'::text, (billing_period)::timestamp with time zone))::date)),
+	CONSTRAINT chk_s4m_status CHECK (((payment_status)::text = ANY ((ARRAY['paid'::character varying, 'partially_paid'::character varying, 'unpaid'::character varying])::text[]))),
+	CONSTRAINT pk_s4_monthly PRIMARY KEY (subscriber_id, billing_period)
+);
+
+
