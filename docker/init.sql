@@ -104,7 +104,6 @@ CREATE TABLE gold.d1_network_quality_weather (
 	CONSTRAINT pk_d1 PRIMARY KEY (tower_id, "timestamp")
 );
 CREATE INDEX idx_d1_ts ON gold.d1_network_quality_weather USING btree ("timestamp");
-);
 
 
 CREATE TABLE gold.d2_subscriber_activity_billing (
