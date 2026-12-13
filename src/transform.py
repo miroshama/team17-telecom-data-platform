@@ -39,14 +39,16 @@ def run(engine: Engine, run_id: int, mode: str) -> int:
     execute_sql_file(engine, SQL_DIR / "s1_s2.sql", {"run_id": run_id})
     log_data_action(
         engine=engine, run_id=run_id, stage="transform", action="load_silver_s1_s2",
-        target_table="silver.s1_network_monitoring, silver.s2_weather_data"
+        target_table="silver.s1_network_monitoring, silver.s2_weather_data",
+        details={"mode": mode, "step": "s1_s2"}
     )
 
     # S3 + S4 (включая месячные агрегаты)
     execute_sql_file(engine, SQL_DIR / "s3_s4.sql", {"run_id": run_id})
     log_data_action(
         engine=engine, run_id=run_id, stage="transform", action="load_silver_s3_s4",
-        target_table="silver.s3_subscriber_sessions, silver.s4_billing, silver.monthly_aggs"
+        target_table="silver.s3_subscriber_sessions, silver.s4_billing, silver.monthly_aggs",
+        details={"mode": mode, "step": "s3_s4"}
     )
 
     # считаем итоговое количество строк
@@ -60,7 +62,8 @@ def run(engine: Engine, run_id: int, mode: str) -> int:
 
     log_data_action(
         engine=engine, run_id=run_id, stage="transform", action="summary",
-        rows_affected=total_loaded
+        rows_affected=total_loaded,
+        details={"mode": mode, "total_tables": 6}
     )
     logger.info("Трансформация завершена. Загружено строк: %s", total_loaded)
     return total_loaded
