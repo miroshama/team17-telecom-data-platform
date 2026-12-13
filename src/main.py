@@ -72,7 +72,10 @@ def run_pipeline(mode: str) -> None:
     run_id = start_run(engine, mode)
     logger.info("Pipeline started: run_id=%s, mode=%s", run_id, mode)
 
+    extracted_count = quarantined_count = loaded_count = 0
     try:
+        logger.info("Проверка исходных файлов")
+        sources = quality.check_files(engine, run_id, settings.data_dir)
         logger.info("[1/4] Extract -> bronze")
         extracted_count = extract.run(
             engine=engine,
@@ -80,6 +83,7 @@ def run_pipeline(mode: str) -> None:
             mode=mode,
             data_dir=settings.data_dir,
             seed=settings.random_seed,
+            sources=sources,
         )
 
         logger.info("[2/4] Data Quality -> quarantine")
@@ -113,6 +117,9 @@ def run_pipeline(mode: str) -> None:
             engine=engine,
             run_id=run_id,
             status="failed",
+            extracted=extracted_count,
+            quarantined=quarantined_count,
+            loaded=loaded_count,
             error_message=str(exc),
         )
         sys.exit(1)
