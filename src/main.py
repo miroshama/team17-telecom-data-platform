@@ -72,10 +72,12 @@ def run_pipeline(mode: str) -> None:
     run_id = start_run(engine, mode)
     logger.info("Pipeline started: run_id=%s, mode=%s", run_id, mode)
 
-    extracted_count = quarantined_count = loaded_count = 0
+    extracted_count = quarantined_count = loaded_silver = loaded_gold = 0
+    
     try:
         logger.info("Проверка исходных файлов")
         sources = quality.check_files(engine, run_id, settings.data_dir)
+        
         logger.info("[1/4] Extract -> bronze")
         extracted_count = extract.run(
             engine=engine,
@@ -90,10 +92,14 @@ def run_pipeline(mode: str) -> None:
         quarantined_count = quality.run(engine=engine, run_id=run_id)
 
         logger.info("[3/4] Transform -> silver")
-        loaded_count = transform.run(engine=engine, run_id=run_id, mode=mode)
+        loaded_silver = transform.run(engine=engine, run_id=run_id, mode=mode)
 
         logger.info("[4/4] Marts -> gold")
-        marts.run(engine=engine, run_id=run_id)
+        # Только один вызов, с передачей mode!
+        loaded_gold = marts.run(engine=engine, run_id=run_id, mode=mode)
+
+        # Складываем строки Silver и Gold для общей статистики
+        total_loaded = loaded_silver + loaded_gold
 
         finish_run(
             engine=engine,
@@ -101,15 +107,17 @@ def run_pipeline(mode: str) -> None:
             status="success",
             extracted=extracted_count,
             quarantined=quarantined_count,
-            loaded=loaded_count,
+            loaded=total_loaded,  # <--- Пишем сумму (Silver + Gold)
         )
+        
         elapsed = time.time() - started
         logger.info(
-            "Pipeline finished in %.2fs (extracted=%s, quarantined=%s, loaded=%s)",
+            "Pipeline finished in %.2fs (extracted=%s, quarantined=%s, loaded_silver=%s, loaded_gold=%s)",
             elapsed,
             extracted_count,
             quarantined_count,
-            loaded_count,
+            loaded_silver,
+            loaded_gold,
         )
     except Exception as exc:
         logger.exception("Pipeline failed (run_id=%s): %s", run_id, exc)
@@ -119,7 +127,7 @@ def run_pipeline(mode: str) -> None:
             status="failed",
             extracted=extracted_count,
             quarantined=quarantined_count,
-            loaded=loaded_count,
+            loaded=loaded_silver, # При падении пишем хотя бы то, что успело загрузиться в Silver
             error_message=str(exc),
         )
         sys.exit(1)
