@@ -1,10 +1,10 @@
--- S2_02 выполняется по локации и времени до UPSERT. В Bronze одна локация.
 WITH hours AS (
     SELECT s.*,
-           lag(timestamp) OVER (ORDER BY timestamp) AS previous_ts,
-           lead(timestamp) OVER (ORDER BY timestamp) AS next_ts
+           lag(timestamp) OVER timeline AS previous_ts,
+           lead(timestamp) OVER timeline AS next_ts
     FROM bronze.s2_weather_data AS s
     WHERE s.run_id = :run_id
+    WINDOW timeline AS (ORDER BY timestamp)
 )
 SELECT
     b.run_id,

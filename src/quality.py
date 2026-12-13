@@ -1,5 +1,3 @@
-"""Контроль качества текущей поставки. Исходные строки Bronze не изменяются."""
-
 import csv
 import json
 import logging
@@ -30,8 +28,6 @@ SQL_FILES = (
 
 @dataclass(frozen=True)
 class CheckResult:
-    """Результат одного правила для строки Bronze или технической проверки."""
-
     run_id: int
     source_name: str
     rule_code: str
@@ -42,7 +38,6 @@ class CheckResult:
     raw_payload: dict[str, Any] | None = None
 
 
-# Периоды исторических данных задают погодная выгрузка и генератор S3/S4.
 PERIODS = (
     (extract.S1_NETWORK.c.timestamp, weather.MONTH_START, weather.MONTH_END),
     (extract.S2_WEATHER.c.timestamp, weather.MONTH_START, weather.MONTH_END),
@@ -50,37 +45,36 @@ PERIODS = (
     (extract.S4_BILLING.c.billing_period, generate_sources.START.date(), generate_sources.END.date()),
 )
 FILE_RULES = ("TECH_01", "TECH_02", "TECH_03", "TECH_04")
+STATUS_BY_PRIORITY = {"CRITICAL": "ERROR", "ERROR": "FAIL", "WARNING": "WARN", "VALID": "PASS"}
 DUPLICATE_RULES = {
-    extract.S1_NETWORK.name: "S1_02", extract.S2_WEATHER.name: "S2_02",
-    extract.S3_SESSIONS.name: "S3_02", extract.S4_BILLING.name: "S4_02",
+    extract.S1_NETWORK.name: "S1_02",
+    extract.S2_WEATHER.name: "S2_02",
+    extract.S3_SESSIONS.name: "S3_02",
+    extract.S4_BILLING.name: "S4_02",
 }
 
 
-def _validate_types(source: str, rows: list[dict]) -> None:
-    """Сверить значения с типами Bronze до первой записи в БД."""
+def _valid_value(field, value) -> bool:
+    if isinstance(field, Integer):
+        limit = 2**63 if isinstance(field, BigInteger) else 2**31
+        return type(value) is int and -limit <= value < limit
+    if isinstance(field, String):
+        return isinstance(value, str) and "\x00" not in value and (not field.length or len(value) <= field.length)
+    return not isinstance(value, float) or math.isfinite(value)
+
+
+def _validate_types(source: str, rows: extract.Rows) -> None:
     table = extract.BRONZE_META.tables[f"bronze.{source}"]
     for number, row in enumerate(rows, start=1):
         for name, value in row.items():
             if value is None or name not in table.c:
                 continue
             field = table.c[name].type
-            if isinstance(field, Integer):
-                limit = 2**63 if isinstance(field, BigInteger) else 2**31
-                valid = type(value) is int and -limit <= value < limit
-            elif isinstance(field, String):
-                valid = isinstance(value, str) and "\x00" not in value
-                if valid and field.length:
-                    valid = len(value) <= field.length
-            elif isinstance(value, float):
-                valid = math.isfinite(value)
-            else:
-                continue
-            if not valid:
+            if not _valid_value(field, value):
                 raise ValueError(f"{source}, запись {number} — поле {name} несовместимо с {field}")
 
 
-def _file_duplicates(run_id: int, source: str, rows: list[dict]) -> Iterator[CheckResult]:
-    """До UPSERT лишние копии ещё не имеют bronze_id. Сохраняем номер записи в файле."""
+def _file_duplicates(run_id: int, source: str, rows: extract.Rows) -> Iterator[CheckResult]:
     seen = set()
     for number, row in enumerate(rows, start=1):
         key = tuple(row[field] for field in extract.UPSERT_KEYS[source])
@@ -95,13 +89,11 @@ def _file_duplicates(run_id: int, source: str, rows: list[dict]) -> Iterator[Che
 
 
 def check_files(engine: Engine, run_id: int, data_dir: str) -> extract.Sources:
-    """Проверить все файлы до Extract и передать ему уже прочитанные строки."""
     sources = {}
     results = []
     for source, (filename, reader) in extract.SOURCE_READERS.items():
         failure = reason = None
         try:
-            # Проверяем именно текущую поставку, даже если у загрузчика есть резервный файл.
             if not (Path(data_dir) / filename).is_file():
                 raise FileNotFoundError(f"{filename} — файл отсутствует в {data_dir}")
             path, rows = reader(data_dir)
@@ -123,7 +115,7 @@ def check_files(engine: Engine, run_id: int, data_dir: str) -> extract.Sources:
                 results.append(CheckResult(run_id, source, code, "technical", "CRITICAL", reason=reason))
                 break
             results.append(CheckResult(run_id, source, code, "technical", "VALID"))
-        if source in sources and source in extract.UPSERT_KEYS:
+        if not failure and source in extract.UPSERT_KEYS:
             results.extend(_file_duplicates(run_id, source, rows))
 
     with engine.begin() as conn:
@@ -133,7 +125,6 @@ def check_files(engine: Engine, run_id: int, data_dir: str) -> extract.Sources:
 
 
 def _check_load(conn: Connection, run_id: int) -> list[CheckResult]:
-    """Проверить период событий и время загрузки независимо друг от друга."""
     started_at = conn.execute(text("""
         SELECT started_at AT TIME ZONE 'UTC' FROM meta.pipeline_runs WHERE run_id = :run_id
     """), {"run_id": run_id}).scalar_one()
@@ -151,7 +142,6 @@ def _check_load(conn: Connection, run_id: int) -> list[CheckResult]:
             reason=None if count else f"Нет событий за период [{start}, {end})",
         ))
         if oldest is not None:
-            # Extract сохраняет _load_dt в UTC без часового пояса.
             stale = oldest < started_at
             results.append(CheckResult(
                 run_id, table.name, "TECH_06", "technical", "WARNING" if stale else "VALID",
@@ -161,16 +151,13 @@ def _check_load(conn: Connection, run_id: int) -> list[CheckResult]:
 
 
 def _run_sql_checks(conn: Connection, run_id: int) -> Iterator[CheckResult]:
-    """Получить результаты включённых правил для текущей поставки."""
     for filename in SQL_FILES:
         query = (SQL_DIR / filename).read_text(encoding="utf-8")
         rows = conn.execute(text(query), {"run_id": run_id}).mappings()
-        for row in rows:
-            yield CheckResult(**row)
+        yield from (CheckResult(**row) for row in rows)
 
 
 def _summarize(results: Iterable[CheckResult]) -> tuple[list[dict], list[CheckResult]]:
-    """Посчитать статистику по правилам, сохранив построчно только нарушения."""
     counts = defaultdict(Counter)
     violations = []
     for result in results:
@@ -181,28 +168,21 @@ def _summarize(results: Iterable[CheckResult]) -> tuple[list[dict], list[CheckRe
 
     stats = []
     for (run_id, source, code, check_type), outcomes in counts.items():
-        status = "PASS"
-        if outcomes["CRITICAL"]:
-            status = "ERROR"
-        elif outcomes["ERROR"]:
-            status = "FAIL"
-        elif outcomes["WARNING"]:
-            status = "WARN"
+        checked = outcomes.total()
+        status = next(label for outcome, label in STATUS_BY_PRIORITY.items() if outcomes[outcome])
         stats.append({
             "run_id": run_id,
             "source_name": source,
             "rule_code": code,
             "check_type": check_type,
-            "rows_checked": outcomes.total(),
-            "rows_failed": outcomes.total() - outcomes["VALID"],
+            "rows_checked": checked,
+            "rows_failed": checked - outcomes["VALID"],
             "status": status,
         })
     return stats, violations
 
 
 def _save_results(conn: Connection, stats: list[dict]) -> None:
-    if not stats:
-        return
     conn.execute(
         text("""
             INSERT INTO meta.dq_check_results
@@ -221,9 +201,6 @@ def _save_results(conn: Connection, stats: list[dict]) -> None:
 
 
 def _log_violations(conn: Connection, violations: list[CheckResult]) -> None:
-    """Зафиксировать каждое нарушенное правило один раз для строки текущего запуска."""
-    if not violations:
-        return
     entries = []
     for result in violations:
         details = {
@@ -261,14 +238,14 @@ def _log_violations(conn: Connection, violations: list[CheckResult]) -> None:
     )
 
 
-def _quarantine(conn: Connection, errors: list[CheckResult]) -> int:
-    """В карантине указываем первый код ошибки, в журнале остаются все нарушения."""
-    if not errors:
-        return 0
+def _quarantine(conn: Connection, violations: list[CheckResult]) -> int:
+    errors = (r for r in violations if r.outcome == "ERROR")
     rejected = {}
     for error in sorted(errors, key=lambda r: r.rule_code):
         key = (error.run_id, error.source_name, error.bronze_id)
         rejected.setdefault(key, error)
+    if not rejected:
+        return 0
 
     conn.execute(
         text("""
@@ -296,13 +273,14 @@ def _quarantine(conn: Connection, errors: list[CheckResult]) -> int:
 
 def _record_checks(conn: Connection, results: Iterable[CheckResult]) -> list[CheckResult]:
     stats, violations = _summarize(results)
-    _save_results(conn, stats)
-    _log_violations(conn, violations)
+    if stats:
+        _save_results(conn, stats)
+    if violations:
+        _log_violations(conn, violations)
     return violations
 
 
 def _stop_if_critical(violations: list[CheckResult]) -> None:
-    # Поднимаем исключение после фиксации статистики и причины остановки в БД.
     failures = [
         f"{r.rule_code} ({r.source_name}) — {r.reason}" for r in violations if r.outcome == "CRITICAL"
     ]
@@ -311,14 +289,13 @@ def _stop_if_critical(violations: list[CheckResult]) -> None:
 
 
 def run(engine: Engine, run_id: int) -> int:
-    """Проверить Bronze и вернуть в main.py количество строк в карантине."""
     with engine.begin() as conn:
         load_issues = _record_checks(conn, _check_load(conn, run_id))
     _stop_if_critical(load_issues)
 
     with engine.begin() as conn:
         violations = _record_checks(conn, _run_sql_checks(conn, run_id))
-        quarantined = _quarantine(conn, [r for r in violations if r.outcome == "ERROR"])
+        quarantined = _quarantine(conn, violations)
     _stop_if_critical(violations)
 
     logger.info("Контроль качества (run_id=%s, карантин=%s)", run_id, quarantined)

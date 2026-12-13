@@ -16,9 +16,8 @@ FROM invoices AS b
 CROSS JOIN LATERAL (
     VALUES
         ('S4_01', 'ERROR', 'NULL в обязательном поле счёта',
-            b.invoice_id IS NULL OR b.subscriber_id IS NULL OR b.billing_period IS NULL
-            OR b.issue_date IS NULL OR b.due_date IS NULL OR b.invoice_amount IS NULL
-            OR b.paid_amount IS NULL OR b.payment_status IS NULL OR b.currency IS NULL),
+            num_nulls(b.invoice_id, b.subscriber_id, b.billing_period, b.issue_date, b.due_date,
+                      b.invoice_amount, b.paid_amount, b.payment_status, b.currency) > 0),
         ('S4_02', 'WARNING', 'Дубликат invoice_id', b.invoice_id IS NOT NULL AND b.copy_no > 1),
         ('S4_03', 'ERROR', 'Сумма счёта меньше или равна нулю', b.invoice_amount <= 0),
         ('S4_04', 'ERROR', 'Отрицательная сумма оплаты', b.paid_amount < 0),
