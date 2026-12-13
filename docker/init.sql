@@ -16,6 +16,18 @@ CREATE TABLE IF NOT EXISTS meta.pipeline_runs (
     error_message    TEXT
 );
 
+CREATE TABLE IF NOT EXISTS meta.dq_check_results (
+    run_id        INTEGER NOT NULL REFERENCES meta.pipeline_runs(run_id),
+    source_name   VARCHAR(64) NOT NULL,
+    rule_code     VARCHAR(128) NOT NULL,
+    check_type    VARCHAR(16) NOT NULL CHECK (check_type IN ('technical', 'business')),
+    rows_checked  BIGINT NOT NULL CHECK (rows_checked >= 0),
+    rows_failed   BIGINT NOT NULL CHECK (rows_failed BETWEEN 0 AND rows_checked),
+    status        VARCHAR(16) NOT NULL CHECK (status IN ('PASS', 'FAIL', 'WARN', 'ERROR')),
+    checked_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (run_id, source_name, rule_code)
+);
+
 CREATE TABLE IF NOT EXISTS quarantine.rejected_records (
     id           SERIAL PRIMARY KEY,
     run_id       INTEGER NOT NULL REFERENCES meta.pipeline_runs(run_id),
