@@ -7,14 +7,15 @@ from tempfile import TemporaryDirectory
 from urllib.request import urlopen
 from zoneinfo import ZoneInfo
 
-from src.source_files import csv_rows
 from src.config import (
     METEOSTAT_HOURLY_URL,
     METEOSTAT_MOSCOW_STATION,
     MOSCOW_TIMEZONE,
     WEATHER_FILE,
     WEATHER_SAMPLE_FILE,
+    get_settings,
 )
+from src.source_files import csv_rows
 
 LOCATION = "Moscow"
 MONTH_START = datetime(2025, 1, 1)
@@ -98,7 +99,7 @@ def read_weather(data_dir):
 
 def main():
     rows = fetch_weather()
-    path = Path("/data/raw") / WEATHER_FILE
+    path = Path(get_settings().data_dir) / WEATHER_FILE
     path.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=path.parent) as temp_dir:
         staged = Path(temp_dir) / path.name
