@@ -13,7 +13,9 @@ from src.config import (
     MOSCOW_TIMEZONE,
     WEATHER_FILE,
     WEATHER_SAMPLE_FILE,
+    get_settings,
 )
+from src.source_files import csv_rows
 
 LOCATION = "Moscow"
 MONTH_START = datetime(2025, 1, 1)
@@ -74,27 +76,30 @@ def read_weather(data_dir):
     path = Path(data_dir) / WEATHER_FILE
     if not path.is_file():
         path = WEATHER_SAMPLE_FILE
-    with path.open(encoding="utf-8", newline="") as source:
-        reader = csv.DictReader(source)
-        if not set(CSV_COLUMNS).issubset(reader.fieldnames or ()):
-            raise ValueError(f"{path}: expected CSV columns {', '.join(CSV_COLUMNS)}")
-        rows = [
-            {
+    rows = []
+    for line_no, row in enumerate(csv_rows(path, CSV_COLUMNS), start=2):
+        try:
+            rows.append({
                 "timestamp": datetime.fromisoformat(row["timestamp"]),
-                "location": row["location"],
-                **{name: parse(row[name]) for name, (_, parse) in FIELDS.items()},
-            }
-            for row in reader
-        ]
+                "location": row["location"].strip(),
+                **{
+                    name: parse(row[name]) if row[name].strip() else None
+                    for name, (_, parse) in FIELDS.items()
+                },
+            })
+        except ValueError as exc:
+            raise ValueError(f"{path.name}, строка {line_no} — {exc}") from exc
     if not rows:
-        raise ValueError(f"{path}: empty weather CSV")
-    rows.sort(key=lambda row: (row["location"], row["timestamp"]))
+        raise EOFError(f"{path.name} — нет строк с данными")
+    locations = {row["location"] for row in rows}
+    if "" in locations or len(locations) != 1:
+        raise ValueError(f"{path.name} — таблица Bronze рассчитана на одну локацию")
     return path, rows
 
 
 def main():
     rows = fetch_weather()
-    path = Path("/data/raw") / WEATHER_FILE
+    path = Path(get_settings().data_dir) / WEATHER_FILE
     path.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=path.parent) as temp_dir:
         staged = Path(temp_dir) / path.name
