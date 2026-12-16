@@ -6,8 +6,8 @@
 
 ---
 🚀 **Быстрые ссылки для экспертной комиссии:**
-- 🎬 [Презентация команды (PDF/Drive)](https://docs.google.com/presentation/d/1kXLoa6gO4bOj4GeIHC-e4LJKdukYCgEgocxuN4Yw4Dc/edit)
-- 🌐 [Интерактивный HTML-отчёт (Онлайн)](https://miroshama.github.io/team17-telecom-data-platform/telecom_report.html)
+- 🎬 [Презентация команды](https://docs.google.com/presentation/d/1kXLoa6gO4bOj4GeIHC-e4LJKdukYCgEgocxuN4Yw4Dc/edit)
+- 🌐 [Интерактивный HTML-отчёт](https://miroshama.github.io/team17-telecom-data-platform/telecom_report.html)
 - 📓 [Ноутбук с исследованием](docs/telecom_report.ipynb)
 ---
 
