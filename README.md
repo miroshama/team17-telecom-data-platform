@@ -1,6 +1,6 @@
 # Telecom Data Platform (DE Track) — Команда №17
 
-[![CI](https://github.com/miroshama/team17-telecom-data-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/https://github.com/miroshama/team17-telecom-data-platform/actions)
+[![CI](https://github.com/miroshama/team17-telecom-data-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/miroshama/team17-telecom-data-platform/actions)
 
 Воспроизводимый ETL/ELT-конвейер обработки телеком-данных (сетевые KPI, события оборудования, справочник инфраструктуры, биллинг и погода) с контролем качества данных и построением аналитических витрин в PostgreSQL.
 
