@@ -1,4 +1,15 @@
-# Telecom Data Platform (DE Track)
+# Telecom Data Platform (DE Track) — Команда №17
+
+[![CI](https://github.com/miroshama/team17-telecom-data-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/https://github.com/miroshama/team17-telecom-data-platform/actions)
+
+Воспроизводимый ETL/ELT-конвейер обработки телеком-данных (сетевые KPI, события оборудования, справочник инфраструктуры, биллинг и погода) с контролем качества данных и построением аналитических витрин в PostgreSQL.
+
+---
+🚀 **Быстрые ссылки для экспертной комиссии:**
+- 🎬 [Презентация команды (PDF/Drive)](https://docs.google.com/presentation/d/1kXLoa6gO4bOj4GeIHC-e4LJKdukYCgEgocxuN4Yw4Dc/edit)
+- 🌐 [Интерактивный HTML-отчёт (Онлайн)](https://miroshama.github.io/team17-telecom-data-platform/telecom_report.html)
+- 📓 [Ноутбук с исследованием](docs/telecom_report.ipynb)
+---
 
 ## Команда
 
@@ -10,10 +21,6 @@
 | Светлана Костенко | Analytics Engineer | Визуализация витрин и интерпретация графиков. |
 | Михаил Романов | DataOps | GitFlow, CI/CD, Docker Compose, PostgreSQL, оркестрация и логирование пайплайна. |
 | Денис Никулин | Data Integration Engineer | Получение и генерация данных, подготовка источников и документация проекта. |
-
-ETL-конвейер команды №17 объединяет сетевые измерения, архив погоды, интернет-сессии и биллинг. Он проверяет входные данные, сохраняет отбракованные строки с кодами правил и строит три аналитические витрины в PostgreSQL.
-
-[Презентация команды](https://docs.google.com/presentation/d/1kXLoa6gO4bOj4GeIHC-e4LJKdukYCgEgocxuN4Yw4Dc/edit) · [Ноутбук с анализом](docs/telecom_report.ipynb) · [HTML-отчёт](docs/telecom_report.html)
 
 ## Запуск с нуля
 
