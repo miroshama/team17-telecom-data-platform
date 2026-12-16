@@ -5,10 +5,10 @@
 Воспроизводимый ETL/ELT-конвейер обработки телеком-данных (сетевые KPI, события оборудования, справочник инфраструктуры, биллинг и погода) с контролем качества данных и построением аналитических витрин в PostgreSQL.
 
 ---
-🚀 **Быстрые ссылки для экспертной комиссии:**
-- 🎬 [Презентация команды](https://docs.google.com/presentation/d/1kXLoa6gO4bOj4GeIHC-e4LJKdukYCgEgocxuN4Yw4Dc/edit)
-- 🌐 [Интерактивный HTML-отчёт](https://miroshama.github.io/team17-telecom-data-platform/telecom_report.html)
-- 📓 [Ноутбук с исследованием](docs/telecom_report.ipynb)
+**Быстрые ссылки для экспертной комиссии:**
+- [Презентация команды](https://docs.google.com/presentation/d/1kXLoa6gO4bOj4GeIHC-e4LJKdukYCgEgocxuN4Yw4Dc/edit)
+- [Интерактивный HTML-отчёт](https://miroshama.github.io/team17-telecom-data-platform/telecom_report.html)
+- [Ноутбук с исследованием](docs/telecom_report.ipynb)
 ---
 
 ## Команда
