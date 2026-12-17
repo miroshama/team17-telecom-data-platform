@@ -22,6 +22,66 @@
 | Михаил Романов | DataOps | GitFlow, CI/CD, Docker Compose, PostgreSQL, оркестрация и логирование пайплайна. |
 | Денис Никулин | Data Integration Engineer | Получение и генерация данных, подготовка источников и документация проекта. |
 
+## Структура проекта
+
+team17-telecom-data-platform/
+├── .github/
+│   └── workflows/
+│       └── ci.yml                               # CI: Ruff, pytest и проверка сборки Docker
+├── .vscode/
+│   └── settings.json                            # Настройки окружения VS Code для команды
+├── data/
+│   ├── raw/
+│   │   └── Telecom_Network_Data_Data_Engineer.csv  # S1: исходный сетевой датасет
+│   └── sample/
+│       └── weather_hourly.csv                   # S2: резервная выгрузка погоды (оффлайн)
+├── docker/
+│   └── init.sql                                 # DDL-инициализация схем и таблиц метаданных
+├── docs/
+│   ├── visulization/                            # Графики и визуализации по витринам
+│   ├── telecom_report.html                      # Интерактивный HTML-отчёт (GitHub Pages)
+│   └── telecom_report.ipynb                     # Исследовательский Jupyter-ноутбук
+├── sql/
+│   ├── dq/                                      # SQL-правила проверки качества данных (DQ)
+│   │   ├── README_DQ.md                         # Спецификация правил контроля качества
+│   │   ├── cross_source.sql                     # Межтабличные проверки
+│   │   ├── s1_network.sql                       # Проверки для S1 (сеть)
+│   │   ├── s2_weather.sql                       # Проверки для S2 (погода)
+│   │   ├── s3_sessions.sql                      # Проверки для S3 (сессии)
+│   │   └── s4_billing.sql                       # Проверки для S4 (биллинг)
+│   ├── marts/                                   # Витрины аналитического слоя Gold
+│   │   ├── d1_network_quality_weather.sql       # D1: качество сети и погода
+│   │   ├── d2_subscriber_activity_billing.sql   # D2: активность и биллинг
+│   │   └── d3_network_traffic_distribution.sql  # D3: распределение трафика по APN
+│   ├── transform/                               # SQL-трансформации слоя Silver
+│   │   ├── s1_s2.sql                            # Очистка и объединение сети и погоды
+│   │   └── s3_s4.sql                            # Очистка и агрегация сессий и счетов
+│   └── analytics_examples.sql                   # Примеры аналитических SQL-запросов
+├── src/
+│   ├── __init__.py
+│   ├── config.py                                # Настройки проекта и пути к файлам
+│   ├── db.py                                    # Подключение к БД и пошаговый аудит
+│   ├── extract.py                               # Загрузка источников в слой bronze
+│   ├── generate_sources.py                      # Генератор синтетических данных S3 и S4
+│   ├── main.py                                  # Оркестратор ETL-пайплайна
+│   ├── marts.py                                 # Сборка витрин слоя gold
+│   ├── quality.py                               # Оркестрация проверок DQ и карантина
+│   ├── source_files.py                          # Утилиты чтения и валидации CSV/JSON
+│   ├── transform.py                             # Трансформации и загрузка в слой silver
+│   └── weather.py                               # Загрузка архива погоды Meteostat (S2)
+├── tests/
+│   ├── __init__.py
+│   ├── test_quality.py                          # Тесты правил качества данных и карантина
+│   └── test_smoke.py                            # Базовые smoke-тесты конфигурации
+├── .env.example                                 # Шаблон переменных окружения
+├── .gitattributes                               # Единые переносы строк (LF)
+├── .gitignore                                   # Исключения Git
+├── Dockerfile                                   # Сборка контейнера Python-приложения
+├── Makefile                                     # Команды быстрого запуска стенда
+├── README.md                                    # Документация проекта
+├── docker-compose.yml                           # Описание сервисов PostgreSQL и app
+└── requirements.txt                             # Фиксированные зависимости Python
+
 ## Запуск с нуля
 
 Требования: **Docker** и **Docker Compose**. Выполняйте команды из корня репозитория.
