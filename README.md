@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/miroshama/team17-telecom-data-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/miroshama/team17-telecom-data-platform/actions)
 
-Воспроизводимый ETL/ELT-конвейер обработки телеком-данных (сетевые KPI, события оборудования, справочник инфраструктуры, биллинг и погода) с контролем качества данных и построением аналитических витрин в PostgreSQL.
+Воспроизводимый ETL/ELT-конвейер обработки телеком-данных (сетевые KPI, интернет-сессии, биллинг и погодные наблюдения) с контролем качества данных и построением аналитических витрин в PostgreSQL.
 
 ---
 **Быстрые ссылки для экспертной комиссии:**
@@ -24,34 +24,35 @@
 
 ## Запуск с нуля
 
-Нужны Docker и Docker Compose. Выполняйте команды из корня репозитория.
+Требования: **Docker** и **Docker Compose**. Выполняйте команды из корня репозитория.
 
-Для нового клона в Bash:
+При первом запуске оркестратор автоматически подготавливает отсутствующие входные данные: генерирует синтетические файлы S3/S4 с фиксированным `RANDOM_SEED` и подготавливает погодный CSV S2 (используя оффлайн-выгрузку из `data/sample/` либо загружая архив с Meteostat при её отсутствии).
 
-```bash
-cp .env.example .env
-cp data/sample/weather_hourly.csv data/raw/weather_hourly.csv
-```
-
-Те же два шага в PowerShell:
-
-```powershell
-Copy-Item .env.example .env
-Copy-Item data/sample/weather_hourly.csv data/raw/weather_hourly.csv
-```
-
-Скопированный погодный CSV позволяет выполнить ETL без обращения к Meteostat. Если у вас уже есть настроенный `.env` или собственная выгрузка погоды, используйте эти файлы.
-
-Дальше команды одинаковы для Bash и PowerShell:
+### Вариант 1 · Через Makefile (macOS / Linux / WSL2)
 
 ```bash
-docker compose up -d --wait db
-docker compose run --rm --build app python -m src.main --mode full
+make up          # создать .env (при отсутствии), поднять PostgreSQL и собрать образ app
+make run-full    # запустить полный цикл ETL (подготовка источников -> bronze -> quarantine -> silver -> gold)
+make run-inc     # запустить инкрементальный прогон
+make test        # запустить автотесты (pytest)
+make lint        # проверить код линтером (ruff)
 ```
 
-При первом прогоне создаются синтетические файлы сессий и биллинга. Сетевой CSV уже лежит в репозитории. После подготовки погодного файла можно также запускать проект через `make up` и `make run-full`.
+Дополнительные команды: `make psql` (подключение к БД в консоли), `make clean` (остановка и очистка томов БД).
 
-Для подключения через DBeaver используйте `localhost:5439`, базу `telecom_db` и учётные данные из `.env`. Те же таблицы можно открыть через `docker compose exec db psql -U telecom -d telecom_db` с параметрами по умолчанию.
+### Вариант 2 · Напрямую через Docker Compose (в т.ч. Windows PowerShell)
+
+1. Создайте `.env` из шаблона (если файл ещё не создан):
+   * **Bash:** `cp .env.example .env`
+   * **PowerShell:** `Copy-Item .env.example .env`
+
+2. Поднимите БД и запустите пайплайн:
+   ```bash
+   docker compose up -d --wait db
+   docker compose run --rm --build app python -m src.main --mode full
+   ```
+
+Для подключения к БД с хоста (например, через DBeaver) используйте `localhost:5439`, базу `telecom_db` и учётные данные из `.env`.
 
 ### Режимы обработки
 
@@ -71,17 +72,18 @@ docker compose run --rm app python -m src.main --mode incremental
 | Источник | Файл в `data/raw` | Период 2025 года | Строки |
 | --- | --- | --- | ---: |
 | S1 · сетевые измерения по пяти станциям | [Telecom_Network_Data_Data_Engineer.csv](data/raw/Telecom_Network_Data_Data_Engineer.csv) | Январь | 3 605 |
-| S2 · почасовая погода Москвы | `weather_hourly.csv`, готовая [выгрузка](data/sample/weather_hourly.csv) | Январь | 744 |
+| S2 · почасовая погода Москвы | `weather_hourly.csv` (Meteostat / [резервная копия](data/sample/weather_hourly.csv)) | Январь | 744 |
 | S3 · синтетические интернет-сессии | `subscriber_sessions.json` | Январь–март | 4 000 |
 | S4 · синтетические счета и оплаты | `billing.csv` | Январь–март | 3 000 |
 
 Сетевые измерения и погода сопоставляются по часу в московском времени. Сессии и счета используют общие идентификаторы абонентов. Генератор добавляет дубли и некорректные записи для демонстрации проверок.
 
-Если отсутствует хотя бы один из файлов S3 и S4, оркестратор заново создаёт оба с `RANDOM_SEED` из `.env` (по умолчанию `42`). Погодный файл можно обновить отдельной командой:
-
-```bash
-docker compose run --rm --no-deps app python -m src.weather
-```
+* **S3 и S4 (синтетика):** если отсутствует хотя бы один из файлов `subscriber_sessions.json` или `billing.csv`, оркестратор заново создаёт оба с `RANDOM_SEED` из `.env` (по умолчанию `42`).
+* **S2 (погода):** данные можно принудительно загрузить напрямую из архива **Meteostat** (заменяя локальный файл в `data/raw/`):
+  ```bash
+  docker compose run --rm --no-deps app python -m src.weather
+  ```
+  Если этот шаг не выполнять отдельно, оркестратор автоматически использует проверенный срез из `data/sample/weather_hourly.csv` (гарантируя 100% оффлайн-воспроизводимость), а при его отсутствии самостоятельно обращается к Meteostat.
 
 Источник погоды — [Meteostat, станция Москва-ВДНХ № 27612](https://meteostat.net/en/station/27612) и [Deutscher Wetterdienst](https://www.dwd.de/) (POI, MOSMIX), лицензия [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Из архива выбран январь, временные метки переведены из UTC в MSK. Давление приведено к уровню моря и выражено в hPa. Поле `weather_code` использует [классификацию Meteostat](https://meteostat.net/docs/formats).
 
@@ -120,8 +122,8 @@ docker compose run --rm --no-deps app python -m src.weather
 ## Проверки и разработка
 
 ```bash
-docker compose run --rm --build --no-deps app ruff check src tests
-docker compose run --rm --no-deps app pytest -v
+make lint   # или: docker compose run --rm --build --no-deps app ruff check src tests
+make test   # или: docker compose run --rm --no-deps app pytest -v
 ```
 
-[GitHub Actions](.github/workflows/ci.yml) запускает Ruff, pytest и проверку сборки Docker Compose при PR и пушах в `main` и `major-go`. Рабочие ветки создаются от `main`, для интеграционной проверки используется `major-go`.
+[GitHub Actions](.github/workflows/ci.yml) запускает Ruff, pytest и проверку сборки Docker Compose при PR и пушах в `main` и `major-go`.
