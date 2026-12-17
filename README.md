@@ -24,6 +24,7 @@
 
 ## Структура проекта
 
+```text
 team17-telecom-data-platform/
 ├── .github/
 │   └── workflows/
@@ -81,6 +82,7 @@ team17-telecom-data-platform/
 ├── README.md                                    # Документация проекта
 ├── docker-compose.yml                           # Описание сервисов PostgreSQL и app
 └── requirements.txt                             # Фиксированные зависимости Python
+```
 
 ## Запуск с нуля
 
