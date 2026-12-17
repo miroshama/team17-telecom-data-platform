@@ -6,9 +6,9 @@
 
 ---
 **Быстрые ссылки для экспертной комиссии:**
-- [Презентация команды](https://docs.google.com/presentation/d/1kXLoa6gO4bOj4GeIHC-e4LJKdukYCgEgocxuN4Yw4Dc/edit)
 - [Интерактивный HTML-отчёт](https://miroshama.github.io/team17-telecom-data-platform/telecom_report.html)
 - [Ноутбук с исследованием](docs/telecom_report.ipynb)
+- [Правила для проверки качества данных](https://github.com/miroshama/team17-telecom-data-platform/blob/main/sql/dq/README_DQ.md)
 ---
 
 ## Команда
